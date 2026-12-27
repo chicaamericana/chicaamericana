@@ -918,7 +918,43 @@
             renderizarTodo();
         });
 
-        /* -------- UTILIDADES DE TARJETAS -------- */
+        /* -------- UTILIDADES DE TARJETAS Y EMBEDS -------- */
+        function normalizarUrlVideo(valor) {
+            const raw = (valor || '').trim();
+            if (!raw) return '';
+
+            const matchSrc = raw.match(/<iframe[^>]*\ssrc=["']([^"']+)["']/i);
+            const url = matchSrc ? matchSrc[1].trim() : raw;
+            const lower = url.toLowerCase();
+
+            if (lower.includes('youtu.be/')) {
+                const id = url.split('youtu.be/')[1].split(/[?&]/)[0];
+                return `https://www.youtube.com/embed/${id}?autoplay=1`;
+            }
+            if (lower.includes('youtube.com/watch')) {
+                try {
+                    const u = new URL(url);
+                    const id = u.searchParams.get('v');
+                    if (id) return `https://www.youtube.com/embed/${id}?autoplay=1`;
+                } catch (_) {}
+            }
+            return url;
+        }
+
+        function esEmbedUrl(url) {
+            const lower = (url || '').toLowerCase();
+            return (
+                lower.includes('youtube.com/embed/') ||
+                lower.includes('youtube-nocookie.com/embed/') ||
+                lower.includes('player.vimeo.com') ||
+                lower.includes('dailymotion.com/embed') ||
+                lower.includes('streamable.com/e/') ||
+                lower.includes('ok.ru/videoembed') ||
+                lower.includes('rumble.com/embed') ||
+                lower.includes('/embed/')
+            );
+        }
+
         function crearTarjetaVideo(video, originalIndex, { esRatioVideo = true, mostrarBadgeNuevo = false } = {}) {
             const div = document.createElement('div');
             div.className = esRatioVideo ? 'item ratio-video' : 'item';
@@ -926,9 +962,9 @@
 
             let miniatura = '';
             if (video.portada && video.portada.trim() !== '') {
-                miniatura = `<img src="${video.portada}" alt="${escapeAttr(video.nombre)}" loading="lazy" onerror="this.src='https://via.placeholder.com/400x250/1a1a1e/ffffff?text=Video'">`;
+                miniatura = `<img src="${escapeAttr(video.portada)}" alt="${escapeAttr(video.nombre)}" loading="lazy" onerror="this.src='https://via.placeholder.com/400x250/1a1a1e/ffffff?text=Video'">`;
             } else {
-                miniatura = `<video preload="metadata" muted playsinline><source src="${video.url}"></video>`;
+                miniatura = `<video preload="metadata" muted playsinline><source src="${escapeAttr(normalizarUrlVideo(video.url))}"></video>`;
             }
 
             div.innerHTML = `
@@ -947,7 +983,7 @@
             div.className = 'item';
             div.onclick = () => abrirAlbumFotos(originalIndex);
             div.innerHTML = `
-                <img src="${album.portada}" alt="${escapeAttr(album.nombre)}" loading="lazy" onerror="this.src='https://via.placeholder.com/300x300/1a1a1e/ffffff?text=Foto'">
+                <img src="${escapeAttr(album.portada)}" alt="${escapeAttr(album.nombre)}" loading="lazy" onerror="this.src='https://via.placeholder.com/300x300/1a1a1e/ffffff?text=Foto'">
                 <div class="item-label">${escapeHtml(album.nombre)}</div>
             `;
             return div;
@@ -1241,7 +1277,7 @@
             tituloActualModal = videoSeleccionado.nombre;
             indiceActual = 0;
 
-            inputUrlVideo.value = videoSeleccionado.url;
+            inputUrlVideo.value = normalizarUrlVideo(videoSeleccionado.url);
             cajaEnlaceVideo.style.display = 'block';
             modal.style.display = 'flex';
             actualizarBotonesNavegacion();
@@ -1311,19 +1347,17 @@
 
                     contenidoModal.appendChild(img);
                 } else {
-                    const urlLower = urlActual.toLowerCase();
+                    const urlVideo = normalizarUrlVideo(urlActual);
+                    const urlLower = urlVideo.toLowerCase();
 
-                    if (urlLower.includes('youtube.com') || urlLower.includes('youtu.be') || urlLower.includes('vimeo.com')) {
-                        let embedUrl = urlActual;
-                        if (urlLower.includes('youtu.be/')) {
-                            const id = urlActual.split('youtu.be/')[1].split('?')[0];
-                            embedUrl = `https://www.youtube.com/embed/${id}?autoplay=1`;
-                        } else if (urlLower.includes('watch?v=')) {
-                            const id = urlActual.split('watch?v=')[1].split('&')[0];
-                            embedUrl = `https://www.youtube.com/embed/${id}?autoplay=1`;
-                        }
+                    if (
+                        esEmbedUrl(urlVideo) ||
+                        urlLower.includes('youtube.com') ||
+                        urlLower.includes('youtu.be') ||
+                        urlLower.includes('vimeo.com')
+                    ) {
                         const iframe = document.createElement('iframe');
-                        iframe.src = embedUrl;
+                        iframe.src = urlVideo;
                         iframe.allow = "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture";
                         iframe.allowFullscreen = true;
                         contenidoModal.appendChild(iframe);
@@ -1336,19 +1370,19 @@
                         if (urlLower.endsWith('.m3u8')) {
                             if (Hls.isSupported()) {
                                 hlsInstance = new Hls();
-                                hlsInstance.loadSource(urlActual);
+                                hlsInstance.loadSource(urlVideo);
                                 hlsInstance.attachMedia(video);
                             } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
-                                video.src = urlActual;
+                                video.src = urlVideo;
                             }
                         } else if (urlLower.endsWith('.mpd')) {
                             if (typeof dashjs !== 'undefined') {
                                 dashInstance = dashjs.MediaPlayer().create();
-                                dashInstance.initialize(video, urlActual, true);
+                                dashInstance.initialize(video, urlVideo, true);
                             }
                         } else {
                             const source = document.createElement('source');
-                            source.src = urlActual;
+                            source.src = urlVideo;
                             video.appendChild(source);
                         }
 
