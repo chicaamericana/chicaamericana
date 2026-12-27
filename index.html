@@ -92,7 +92,7 @@
             pointer-events: none;
         }
 
-        #input-buscador {
+        .input-search {
             width: 100%;
             padding: 10px 14px 10px 40px;
             background-color: var(--card-bg);
@@ -104,7 +104,7 @@
             transition: border-color 0.2s ease, box-shadow 0.2s ease;
         }
 
-        #input-buscador:focus {
+        .input-search:focus {
             border-color: var(--accent-color);
             box-shadow: 0 0 0 3px rgba(0, 149, 246, 0.15);
         }
@@ -149,14 +149,6 @@
             letter-spacing: 0.4px;
             text-transform: uppercase;
             color: var(--text-color);
-        }
-
-        .subtitulo {
-            font-size: 0.82rem;
-            color: var(--text-muted);
-            font-weight: 400;
-            margin-left: 8px;
-            text-transform: none;
         }
 
         .carrusel-controles {
@@ -481,6 +473,16 @@
             margin-left: 6px;
         }
 
+        .modal-galeria-buscador {
+            padding: 12px 20px;
+            border-bottom: 1px solid var(--border-color);
+            background: rgba(255, 255, 255, 0.02);
+        }
+
+        .modal-galeria-buscador .search-wrapper {
+            max-width: 100%;
+        }
+
         .btn-cerrar-caja {
             background: rgba(255, 255, 255, 0.08);
             border: none;
@@ -715,7 +717,7 @@
             <div class="brand" onclick="irAInicio()">Chica <span>Americana</span></div>
             <div class="search-wrapper">
                 <svg class="search-icon" viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
-                <input type="text" id="input-buscador" placeholder="Buscar álbumes o videos..." oninput="manejarBusqueda()">
+                <input type="text" id="input-buscador" class="input-search" placeholder="Buscar álbumes o videos..." oninput="manejarBusqueda()">
             </div>
         </div>
     </header>
@@ -796,6 +798,12 @@
                     <svg viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
                 </button>
             </div>
+            <div class="modal-galeria-buscador">
+                <div class="search-wrapper">
+                    <svg class="search-icon" viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+                    <input type="text" id="buscador-modal-videos" class="input-search" placeholder="Buscar en todos los videos..." oninput="filtrarModalVideos()">
+                </div>
+            </div>
             <div class="modal-galeria-body">
                 <div class="grid-galeria" id="grid-todos-videos"></div>
             </div>
@@ -810,6 +818,12 @@
                 <button class="btn-cerrar-caja" aria-label="Cerrar" onclick="cerrarModalGaleria('modal-todas-fotos')">
                     <svg viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
                 </button>
+            </div>
+            <div class="modal-galeria-buscador">
+                <div class="search-wrapper">
+                    <svg class="search-icon" viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+                    <input type="text" id="buscador-modal-fotos" class="input-search" placeholder="Buscar en todos los álbumes de fotos..." oninput="filtrarModalFotos()">
+                </div>
             </div>
             <div class="modal-galeria-body">
                 <div class="grid-galeria" id="grid-todas-fotos"></div>
@@ -969,7 +983,8 @@
             renderizarCarruselRecientes();
             renderizarCarruselVideos();
             renderizarCarruselFotos();
-            renderizarModalesCompletos();
+            filtrarModalVideos();
+            filtrarModalFotos();
 
             const query = document.getElementById('input-buscador').value.trim();
             if (query !== '') {
@@ -1004,7 +1019,6 @@
                 return;
             }
 
-            // Muestra un subconjunto de videos (puedes quitar el slice si quieres repetir desde el 0)
             const muestra = listaVideos.slice(0, LIMITE_CARRUSEL_VIDEOS);
             muestra.forEach((video) => {
                 const originalIndex = listaVideos.indexOf(video);
@@ -1014,7 +1028,6 @@
                 track.appendChild(wrapper);
             });
 
-            // Botón al final del carrusel para desplegar la ventana emergente de todos los videos
             const wrapperBtn = document.createElement('div');
             wrapperBtn.className = 'carrusel-item';
             wrapperBtn.appendChild(
@@ -1043,7 +1056,6 @@
                 track.appendChild(wrapper);
             });
 
-            // Botón al final del carrusel para desplegar la ventana emergente de todas las fotos
             const wrapperBtn = document.createElement('div');
             wrapperBtn.className = 'carrusel-item';
             wrapperBtn.appendChild(
@@ -1054,22 +1066,50 @@
             track.appendChild(wrapperBtn);
         }
 
-        function renderizarModalesCompletos() {
+        /* -------- BUSCADORES DENTRO DE LOS MODALES -------- */
+        window.filtrarModalVideos = function() {
+            const input = document.getElementById('buscador-modal-videos');
+            const query = input ? input.value.toLowerCase().trim() : '';
             const gridVideos = document.getElementById('grid-todos-videos');
-            const gridFotos = document.getElementById('grid-todas-fotos');
-            document.getElementById('contador-videos').innerText = `(${listaVideos.length})`;
-            document.getElementById('contador-fotos').innerText = `(${albumesFotos.length})`;
 
+            const filtrados = query === ''
+                ? listaVideos
+                : listaVideos.filter(v => v.nombre.toLowerCase().includes(query));
+
+            document.getElementById('contador-videos').innerText = `(${filtrados.length})`;
             gridVideos.innerHTML = '';
-            listaVideos.forEach((video, idx) => {
-                gridVideos.appendChild(crearTarjetaVideo(video, idx, { esRatioVideo: true }));
-            });
 
-            gridFotos.innerHTML = '';
-            albumesFotos.forEach((album, idx) => {
-                gridFotos.appendChild(crearTarjetaFoto(album, idx));
+            if (filtrados.length === 0) {
+                gridVideos.innerHTML = '<p class="estado-vacio" style="grid-column: 1 / -1; text-align: center;">No se encontraron videos con ese nombre.</p>';
+                return;
+            }
+
+            filtrados.forEach(video => {
+                gridVideos.appendChild(crearTarjetaVideo(video, listaVideos.indexOf(video), { esRatioVideo: true }));
             });
-        }
+        };
+
+        window.filtrarModalFotos = function() {
+            const input = document.getElementById('buscador-modal-fotos');
+            const query = input ? input.value.toLowerCase().trim() : '';
+            const gridFotos = document.getElementById('grid-todas-fotos');
+
+            const filtrados = query === ''
+                ? albumesFotos
+                : albumesFotos.filter(a => a.nombre.toLowerCase().includes(query));
+
+            document.getElementById('contador-fotos').innerText = `(${filtrados.length})`;
+            gridFotos.innerHTML = '';
+
+            if (filtrados.length === 0) {
+                gridFotos.innerHTML = '<p class="estado-vacio" style="grid-column: 1 / -1; text-align: center;">No se encontraron álbumes con ese nombre.</p>';
+                return;
+            }
+
+            filtrados.forEach(album => {
+                gridFotos.appendChild(crearTarjetaFoto(album, albumesFotos.indexOf(album)));
+            });
+        };
 
         /* -------- NAVEGACIÓN DE CARRUSELES -------- */
         window.desplazarCarrusel = function(idTrack, direccion) {
@@ -1081,6 +1121,13 @@
 
         /* -------- MODALES DE "VER TODOS" -------- */
         window.abrirModalGaleria = function(idModal) {
+            if (idModal === 'modal-todos-videos') {
+                document.getElementById('buscador-modal-videos').value = '';
+                filtrarModalVideos();
+            } else if (idModal === 'modal-todas-fotos') {
+                document.getElementById('buscador-modal-fotos').value = '';
+                filtrarModalFotos();
+            }
             document.getElementById(idModal).classList.add('abierto');
             document.body.style.overflow = 'hidden';
         };
@@ -1096,7 +1143,7 @@
             }
         };
 
-        /* -------- BÚSQUEDA E INICIO -------- */
+        /* -------- BÚSQUEDA GLOBAL E INICIO -------- */
         window.irAInicio = function() {
             document.getElementById('input-buscador').value = '';
             document.getElementById('vista-principal').style.display = 'block';
@@ -1157,7 +1204,6 @@
         let hlsInstance = null;
         let dashInstance = null;
 
-        // Estado global de arrastre para no acumular listeners
         let imgActiva = null;
         let isDragging = false;
         let startX = 0, startY = 0, translateX = 0, translateY = 0;
