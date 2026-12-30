@@ -260,6 +260,48 @@
             opacity: 0.92;
         }
 
+        .thumb-fallback {
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle at 30% 20%, rgba(0, 149, 246, 0.22), transparent 60%), #141418;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            color: var(--text-muted);
+            font-size: 0.78rem;
+            letter-spacing: 0.4px;
+            text-transform: uppercase;
+            padding: 18px;
+            text-align: center;
+            border-radius: var(--radius-sm);
+        }
+
+        .thumb-fallback span {
+            text-transform: none;
+            letter-spacing: 0;
+            max-width: 460px;
+        }
+
+        .btn-popup-fallback {
+            margin-top: 6px;
+            padding: 10px 18px;
+            background: var(--accent-color);
+            color: #fff;
+            border: none;
+            border-radius: 8px;
+            font-size: 0.86rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s ease, transform 0.15s ease;
+        }
+
+        .btn-popup-fallback:hover {
+            background: var(--accent-hover);
+            transform: translateY(-1px);
+        }
+
         .badge-nuevo {
             position: absolute;
             top: 8px;
@@ -602,7 +644,7 @@
             display: none;
             margin-top: 15px;
             width: 100%;
-            max-width: 500px;
+            max-width: 540px;
             text-align: center;
             background: var(--card-bg);
             padding: 12px;
@@ -619,10 +661,12 @@
         .input-copiar-grupo {
             display: flex;
             gap: 8px;
+            flex-wrap: wrap;
         }
 
         .input-copiar-grupo input {
             flex-grow: 1;
+            min-width: 180px;
             padding: 8px 12px;
             background: #101012;
             border: 1px solid var(--border-color);
@@ -633,7 +677,7 @@
         }
 
         .input-copiar-grupo button {
-            padding: 8px 16px;
+            padding: 8px 14px;
             background: var(--accent-color);
             color: white;
             border: none;
@@ -847,9 +891,10 @@
         <div id="contenedor-modal">
             <div id="contenido-modal"></div>
             <div class="enlace-alternativo" id="caja-enlace-video">
-                <p>¿Problemas para visualizar el video? Copia el enlace directo:</p>
+                <p>¿Problemas para visualizar el video? Abre la página en una ventana emergente o copia el enlace:</p>
                 <div class="input-copiar-grupo">
                     <input type="text" id="input-url-video" readonly>
+                    <button id="btn-popup-video" onclick="abrirPopupVideoActual()">Ventana emergente</button>
                     <button id="btn-copiar-url" onclick="copiarEnlaceVideo()">Copiar enlace</button>
                 </div>
             </div>
@@ -918,7 +963,29 @@
             renderizarTodo();
         });
 
-        /* -------- UTILIDADES DE TARJETAS Y EMBEDS -------- */
+        /* -------- VENTANA EMERGENTE EXTERNA -------- */
+        window.abrirEnVentanaEmergente = function(url) {
+            const limpia = (url || '').trim();
+            if (!limpia) return;
+
+            const ancho = Math.min(1100, Math.floor(window.screen.width * 0.85));
+            const alto = Math.min(720, Math.floor(window.screen.height * 0.85));
+            const left = Math.max(0, Math.floor((window.screen.width - ancho) / 2));
+            const top = Math.max(0, Math.floor((window.screen.height - alto) / 2));
+            const features = `popup=yes,width=${ancho},height=${alto},left=${left},top=${top},scrollbars=yes,resizable=yes`;
+
+            const ventana = window.open(limpia, 'ChicaAmericanaVideoPopup', features);
+            if (!ventana) {
+                window.open(limpia, '_blank', 'noopener,noreferrer');
+            }
+        };
+
+        window.abrirPopupVideoActual = function() {
+            const urlActual = arrayActualModal[indiceActual] || inputUrlVideo.value;
+            window.abrirEnVentanaEmergente(urlActual);
+        };
+
+        /* -------- UTILIDADES DE TARJETAS, MINIATURAS Y EMBEDS -------- */
         function normalizarUrlVideo(valor) {
             const raw = (valor || '').trim();
             if (!raw) return '';
@@ -938,6 +1005,15 @@
                     if (id) return `https://www.youtube.com/embed/${id}?autoplay=1`;
                 } catch (_) {}
             }
+
+            if (lower.includes('filemoon.') && !lower.endsWith('.m3u8')) {
+                const fmMatch = url.match(/filemoon\.[a-z]+\/(?:es\/|e\/|d\/)?([A-Za-z0-9]+)/i);
+                if (fmMatch && fmMatch[1]) {
+                    const origen = new URL(url).origin;
+                    return `${origen}/e/${fmMatch[1]}`;
+                }
+            }
+
             return url;
         }
 
@@ -951,8 +1027,91 @@
                 lower.includes('streamable.com/e/') ||
                 lower.includes('ok.ru/videoembed') ||
                 lower.includes('rumble.com/embed') ||
+                (lower.includes('filemoon.') && !lower.endsWith('.m3u8')) ||
                 lower.includes('/embed/')
             );
+        }
+
+        function extraerMiniaturaAutomatica(url) {
+            const raw = (url || '').trim();
+            if (!raw) return '';
+
+            const ytMatch = raw.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/);
+            if (ytMatch && ytMatch[1]) {
+                return `https://img.youtube.com/vi/${ytMatch[1]}/hqdefault.jpg`;
+            }
+
+            const vimeoMatch = raw.match(/(?:player\.vimeo\.com\/video\/|vimeo\.com\/)(\d+)/);
+            if (vimeoMatch && vimeoMatch[1]) {
+                return `https://vumbnail.com/${vimeoMatch[1]}.jpg`;
+            }
+
+            return '';
+        }
+
+        function construirMiniaturaVideo(video) {
+            const urlNormalizada = normalizarUrlVideo(video.url);
+            const urlLower = urlNormalizada.toLowerCase();
+            const portadaManual = (video.portada || '').trim();
+
+            if (portadaManual) {
+                return `<img src="${escapeAttr(portadaManual)}" alt="${escapeAttr(video.nombre)}" loading="lazy" onerror="this.replaceWith(crearFallbackMiniatura('VIDEO', ''))">`;
+            }
+
+            const thumbAuto = extraerMiniaturaAutomatica(urlNormalizada);
+            if (thumbAuto) {
+                return `<img src="${escapeAttr(thumbAuto)}" alt="${escapeAttr(video.nombre)}" loading="lazy" onerror="this.replaceWith(crearFallbackMiniatura('EMBED', ''))">`;
+            }
+
+            if (esEmbedUrl(urlNormalizada)) {
+                return `<div class="thumb-fallback"><strong>EMBED</strong><span>Vista previa sin portada</span></div>`;
+            }
+
+            if (urlLower.endsWith('.m3u8') || urlLower.endsWith('.mpd')) {
+                return `<div class="thumb-fallback"><strong>STREAM</strong><span>${escapeHtml(urlLower.endsWith('.m3u8') ? 'HLS' : 'DASH')}</span></div>`;
+            }
+
+            const srcConTiempo = urlNormalizada.includes('#') ? urlNormalizada : `${urlNormalizada}#t=1`;
+            return `<video class="video-thumb" preload="metadata" muted playsinline src="${escapeAttr(srcConTiempo)}"></video>`;
+        }
+
+        function crearFallbackMiniatura(etiqueta, enlaceExterno, detalleMensaje) {
+            const div = document.createElement('div');
+            div.className = 'thumb-fallback';
+            const mensaje = detalleMensaje || 'Sin vista previa o bloqueado por CORS';
+            const strong = document.createElement('strong');
+            strong.textContent = etiqueta;
+            const span = document.createElement('span');
+            span.textContent = mensaje;
+            div.appendChild(strong);
+            div.appendChild(span);
+
+            if (enlaceExterno) {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'btn-popup-fallback';
+                btn.textContent = 'Abrir en ventana emergente';
+                btn.onclick = (e) => {
+                    e.stopPropagation();
+                    window.abrirEnVentanaEmergente(enlaceExterno);
+                };
+                div.appendChild(btn);
+            }
+            return div;
+        }
+
+        function prepararFotogramasVideo(contenedor) {
+            const videos = contenedor.querySelectorAll('video.video-thumb');
+            videos.forEach((vid) => {
+                vid.addEventListener('loadeddata', () => {
+                    if (vid.readyState >= 2 && vid.duration > 1 && vid.currentTime < 0.5) {
+                        try { vid.currentTime = Math.min(1.5, vid.duration * 0.1); } catch (_) {}
+                    }
+                }, { once: true });
+                vid.addEventListener('error', () => {
+                    vid.replaceWith(crearFallbackMiniatura('VIDEO', ''));
+                }, { once: true });
+            });
         }
 
         function crearTarjetaVideo(video, originalIndex, { esRatioVideo = true, mostrarBadgeNuevo = false } = {}) {
@@ -960,12 +1119,7 @@
             div.className = esRatioVideo ? 'item ratio-video' : 'item';
             div.onclick = () => abrirVideo(originalIndex);
 
-            let miniatura = '';
-            if (video.portada && video.portada.trim() !== '') {
-                miniatura = `<img src="${escapeAttr(video.portada)}" alt="${escapeAttr(video.nombre)}" loading="lazy" onerror="this.src='https://via.placeholder.com/400x250/1a1a1e/ffffff?text=Video'">`;
-            } else {
-                miniatura = `<video preload="metadata" muted playsinline><source src="${escapeAttr(normalizarUrlVideo(video.url))}"></video>`;
-            }
+            const miniatura = construirMiniaturaVideo(video);
 
             div.innerHTML = `
                 ${mostrarBadgeNuevo ? '<span class="badge-nuevo">Reciente</span>' : ''}
@@ -975,6 +1129,7 @@
                 </div>
                 <div class="item-label">${escapeHtml(video.nombre)}</div>
             `;
+            prepararFotogramasVideo(div);
             return div;
         }
 
@@ -983,7 +1138,7 @@
             div.className = 'item';
             div.onclick = () => abrirAlbumFotos(originalIndex);
             div.innerHTML = `
-                <img src="${escapeAttr(album.portada)}" alt="${escapeAttr(album.nombre)}" loading="lazy" onerror="this.src='https://via.placeholder.com/300x300/1a1a1e/ffffff?text=Foto'">
+                <img src="${escapeAttr(album.portada)}" alt="${escapeAttr(album.nombre)}" loading="lazy" onerror="this.replaceWith(crearFallbackMiniatura('FOTO', ''))">
                 <div class="item-label">${escapeHtml(album.nombre)}</div>
             `;
             return div;
@@ -1306,6 +1461,18 @@
             }
         }
 
+        function mostrarRespaldoPopup(urlOriginal, urlNormalizada, motivo) {
+            contenidoModal.innerHTML = '';
+            const fallback = crearFallbackMiniatura(
+                'Reproducción no disponible',
+                urlOriginal || urlNormalizada,
+                motivo
+            );
+            fallback.style.width = '100%';
+            fallback.style.aspectRatio = '16 / 9';
+            contenidoModal.appendChild(fallback);
+        }
+
         function mostrarItemActual() {
             limpiarReproductoresPrevios();
             contenidoModal.style.opacity = 0;
@@ -1360,6 +1527,13 @@
                         iframe.src = urlVideo;
                         iframe.allow = "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture";
                         iframe.allowFullscreen = true;
+                        iframe.addEventListener('error', () => {
+                            mostrarRespaldoPopup(
+                                urlActual,
+                                urlVideo,
+                                'El servidor bloqueó la inserción (iframe).'
+                            );
+                        });
                         contenidoModal.appendChild(iframe);
                     } else {
                         const video = document.createElement('video');
@@ -1367,18 +1541,51 @@
                         video.autoplay = true;
                         video.playsInline = true;
 
+                        video.addEventListener('error', () => {
+                            mostrarRespaldoPopup(
+                                urlActual,
+                                urlVideo,
+                                'No se pudo cargar el video directamente en el navegador.'
+                            );
+                        });
+
                         if (urlLower.endsWith('.m3u8')) {
-                            if (Hls.isSupported()) {
-                                hlsInstance = new Hls();
+                            if (typeof Hls !== 'undefined' && Hls.isSupported()) {
+                                hlsInstance = new Hls({
+                                    enableWorker: true,
+                                    lowLatencyMode: false
+                                });
                                 hlsInstance.loadSource(urlVideo);
                                 hlsInstance.attachMedia(video);
+                                hlsInstance.on(Hls.Events.ERROR, (event, data) => {
+                                    if (data.fatal) {
+                                        console.warn('Error fatal HLS:', data);
+                                        mostrarRespaldoPopup(
+                                            urlActual,
+                                            urlVideo,
+                                            'El servidor puede bloquear CORS, exigir Referer o el enlace expiró.'
+                                        );
+                                    }
+                                });
                             } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
                                 video.src = urlVideo;
+                            } else {
+                                mostrarRespaldoPopup(
+                                    urlActual,
+                                    urlVideo,
+                                    'Tu navegador no soporta este stream HLS.'
+                                );
                             }
                         } else if (urlLower.endsWith('.mpd')) {
                             if (typeof dashjs !== 'undefined') {
                                 dashInstance = dashjs.MediaPlayer().create();
                                 dashInstance.initialize(video, urlVideo, true);
+                            } else {
+                                mostrarRespaldoPopup(
+                                    urlActual,
+                                    urlVideo,
+                                    'No se pudo inicializar el reproductor DASH.'
+                                );
                             }
                         } else {
                             const source = document.createElement('source');
